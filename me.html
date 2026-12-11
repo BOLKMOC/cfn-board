@@ -9,8 +9,8 @@
 <title>My CFN Page</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Quicksand:wght@500;700&display=swap">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="board.css?v=75b227b-1795117482">
-<link rel="stylesheet" href="coach.css?v=75b227b-1795117482">
+<link rel="stylesheet" href="board.css?v=44d5ca2-1796959765">
+<link rel="stylesheet" href="coach.css?v=44d5ca2-1796959765">
 <style>
 .wrap{max-width:680px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -215,6 +215,8 @@ table.fpay-t td small{display:block;color:var(--muted);font-size:11.5px}
   @page{size:landscape;margin:10mm}
   body{background:#fff} body.fin-wide .wrap{max-width:none}
   header,nav,#mgr,#error,.br-noprint,#finMsg,#qboArea,#app,section.card:not(#finTab){display:none !important}
+  body.dq-print section#callsTab{display:block !important} body.dq-print #finTab{display:none !important}
+  body.dq-print #callsTab > p:first-child,body.dq-print #callList,body.dq-print #callDetail,body.dq-print #fbReview,body.dq-print #scoreView,body.dq-print #callsMsg{display:none !important}
   .br-print-head{display:flex;gap:12px;align-items:center;margin:0 0 8px;font-size:16px} .br-print-head img{height:34px}
   .fstack{gap:10px}
   .fkpis{grid-template-columns:repeat(4,minmax(0,1fr))} .fstrip{grid-template-columns:repeat(4,minmax(0,1fr))} .fg2{grid-template-columns:repeat(2,minmax(0,1fr))} .fg2.fnext{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
@@ -229,7 +231,7 @@ table.fpay-t td small{display:block;color:var(--muted);font-size:11.5px}
   .fchip,.fbar,.fbar i,.fm-track,.fm-track i,.fm-track b,.fm-key i,.fm-key b,.fnote,.fbook,.br-idx,.br-pills a.pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
-<script src="config.js?v=75b227b-1795117482"></script>
+<script src="config.js?v=44d5ca2-1796959765"></script>
 </head>
 <body>
 <div class="wrap">
@@ -329,7 +331,7 @@ table.fpay-t td small{display:block;color:var(--muted);font-size:11.5px}
   </section>
 
   <section class="card" id="callsTab" style="margin-bottom:14px" hidden>
-    <p style="margin:0 0 12px;display:flex;gap:8px"><a class="pill" id="callsTabList" href="/me#calls">Calls</a><a class="pill" id="callsTabScore" href="/me#calls?view=scorecard">Scorecard</a></p>
+    <p style="margin:0 0 12px;display:flex;gap:8px"><a class="pill" id="callsTabList" href="/me#calls">Calls</a><a class="pill" id="callsTabScore" href="/me#calls?view=scorecard">Scorecard</a><a class="pill" id="callsTabDaily" href="/me#calls?view=dailyqa">Daily QA</a></p>
     <div id="scoreView" hidden>
       <p class="label"><span>Best practices scorecard</span><span><button class="link" id="scPrev">&larr;</button> <b id="scMonth"></b> <button class="link" id="scNext">&rarr;</button></span></p>
       <p class="note" style="margin:0 0 10px">Fix (red): the 4 hard stops (a promised result, bank info taken before the two warnings: credit will drop, creditors can still call or sue; the wrong program; telling the caller they are getting a loan from Cordoba). Coach (amber): behaviors to work on and other compliance items. Done well (green): nothing to fix. Layer 2: the 4 areas, 1 to 5 from scored calls. Top closer = most net debt this month. Conversion = net deals per 100 Vici calls. Gaps are against the top closer.</p>
@@ -344,6 +346,14 @@ table.fpay-t td small{display:block;color:var(--muted);font-size:11.5px}
       <p class="label" style="margin-top:22px"><span>Calibration</span><span id="scCalDue" class="when"></span></p>
       <p class="note" style="margin:0 0 10px">Each quarter managers rescore calls (open a call, "Your scores"). This shows how often the scorer agrees with managers.</p>
       <div id="scCal"></div>
+    </div>
+    <div id="dqView" hidden>
+      <div class="br-print-head" hidden></div>
+      <p class="label"><span id="dqTitle">Daily QA</span><span class="br-noprint"><button class="link" id="dqPrev">&larr;</button> <button class="link" id="dqNext">&rarr;</button> <button class="go small ghost" id="dqPdf">Download PDF</button></span></p>
+      <p class="note" style="margin:0 0 10px">3 calls per closer each floor day: first the longest calls of 20 minutes or more that did not close, then the longest other calls. For each call that did not close: where it stalled, the closer's words, the wrong program or loan pitch if any, and the first coaching point. Tap a call for the full review and the recording (managers only).</p>
+      <div id="dqBody"></div>
+      <p class="label" style="margin-top:18px"><span>Floor fixes</span></p>
+      <ol id="dqFixes" style="margin:0;padding-left:20px;font-size:14px"></ol>
     </div>
     <div id="fbReview" hidden>
       <p class="label"><span>Feedback to review</span><span id="fbN" class="when"></span></p>
@@ -1143,11 +1153,12 @@ table.fpay-t td small{display:block;color:var(--muted);font-size:11.5px}
   function renderCalls(d) {
     const mine = !!d.closer_view; // a closer's own calls: no scorecard tab, no closer column names, no calibration
     $("app").hidden = true; $("hello").textContent = mine ? "My calls" : "Manager view · calls"; $("callsMsg").textContent = "";
-    $("callsTabList").hidden = mine; $("callsTabScore").hidden = mine;
+    $("callsTabList").hidden = mine; $("callsTabScore").hidden = mine; $("callsTabDaily").hidden = mine;
     $("callsNote").textContent = mine ? `Your scored calls from the last ${d.days} days. Tap a call for the full review: what to fix, what to work on, and your best line.` : "Closer calls from Vici, pulled after 6 PM Pacific, Monday to Saturday. Calls of 5 minutes or longer are transcribed and scored (up to 40 a night, shared across closers) on the CFN checks. Tap a call for the full review. Recordings are kept.";
-    const sc = !mine && d.view === "scorecard";
-    $("callsTabList").toggleAttribute("aria-current", !sc); $("callsTabScore").toggleAttribute("aria-current", sc);
-    $("scoreView").hidden = !sc;
+    const sc = !mine && d.view === "scorecard", dq = !mine && d.view === "dailyqa";
+    $("callsTabList").toggleAttribute("aria-current", !sc && !dq); $("callsTabScore").toggleAttribute("aria-current", sc); $("callsTabDaily").toggleAttribute("aria-current", dq);
+    $("scoreView").hidden = !sc; $("dqView").hidden = !dq;
+    if (dq) { $("callList").hidden = true; $("callDetail").hidden = true; $("fbReview").hidden = true; renderDailyQa(d); return; }
     if (sc) { $("callList").hidden = true; $("callDetail").hidden = true; $("fbReview").hidden = true; renderScorecard(d.scorecard); return; }
     const c = d.counts || {};
     $("callsN").textContent = `${c.scored || 0} scored` + (c.waiting ? ` · ${c.waiting} waiting` : "") + (c.failed ? ` · ${c.failed} could not be scored` : "");
@@ -1249,6 +1260,34 @@ table.fpay-t td small{display:block;color:var(--muted);font-size:11.5px}
       <div style="font-size:13px">Did it: ${side(r.did)}</div><div style="font-size:13px">Skipped: ${side(r.missed)}</div>${r.enough ? "" : `<div class="when">Not proven yet: needs ${v.min}+ calls on each side.</div>`}</div>`).join("");
     $("scCalDue").textContent = s.calibration.due_this_month ? "due this month" : "";
     $("scCal").innerHTML = `<div style="font-size:14px">${AREA.map((a) => { const k = s.calibration.areas[a.key]; return `<div class="sc-row"><span>${esc(a.label)}</span><span></span><span>${k.n ? `${k.within_1_pct}% within 1 point (${k.n})` : '<span class="when">no rescored calls yet</span>'}</span></div>`; }).join("")}</div>`;
+  }
+  // Daily QA (src/daily-qa.ts): per closer, the picked calls and why each did not close. Download PDF prints just this view.
+  function renderDailyQa(d) {
+    $("dqTitle").textContent = d.title || "Daily QA";
+    const reason = { long_no_close: "20+ min, did not close", longest_other: "longest other call", asked: "asked for" };
+    const call = (c) => {
+      const w = c.why;
+      const head = `${c.minutes ? Math.round(c.minutes) + " min" : "length unknown"} · ${esc(reason[c.reason] || c.reason)}${c.forth ? " · Forth " + esc(c.forth) + (c.client ? " (" + esc(c.client) + ")" : "") : ""}`;
+      const state = c.status !== "scored" ? `<span class="when">${c.status === "new" || c.status === "transcribed" ? "being scored" : c.status ? "not scored" : "not pulled yet"}</span>`
+        : c.closed === true ? "<b>Closed</b>" : "<b class=\"neg\">Did not close</b>";
+      const why = w ? `<ul style="margin:4px 0 0;padding-left:18px">${[
+        w.reason ? `<li>Stalled${w.stalled_at ? " at " + esc(w.stalled_at) : ""}: ${esc(w.reason)}</li>` : "",
+        w.words ? `<li>Said: &ldquo;${esc(w.words)}&rdquo;</li>` : "",
+        w.objection && w.objection !== w.words ? `<li>Objection: ${esc(w.objection)}</li>` : "",
+        w.wrong_program ? `<li class="neg">Wrong program: ${esc(w.wrong_program)}</li>` : "",
+        w.loan_pitch ? `<li class="neg">Loan pitch: ${esc(w.loan_pitch)}</li>` : "",
+        w.rep_did ? `<li>Coach: ${esc(w.rep_did)}</li>` : "",
+        w.summary ? `<li class="when">${esc(w.summary)}</li>` : "",
+      ].join("")}</ul>` : "";
+      const fix = (c.fix || []).length ? `<br><b class="neg">Fix: ${c.fix.map(esc).join("; ")}</b>` : "";
+      return `<div style="margin:0 0 12px;break-inside:avoid">${c.call_id ? `<a href="/me#calls?id=${esc(c.call_id)}">${head}</a>` : head} · ${state}${fix}${why}</div>`;
+    };
+    $("dqBody").innerHTML = (d.closers || []).length ? d.closers.map((g) => `<div style="margin:0 0 16px;break-inside:avoid"><p style="margin:0 0 6px;font-size:15px"><b>${esc(g.closer)}</b> <span class="when">${g.calls.filter((c) => c.status === "scored").length} of ${g.calls.length} scored</span></p>${g.calls.map(call).join("")}</div>`).join("")
+      : `<p class="empty" style="text-align:left">${esc(d.empty || "No calls for this day yet.")}</p>`;
+    $("dqFixes").innerHTML = (d.fixes || []).map((f) => `<li style="margin:0 0 6px">${esc(f)}</li>`).join("") || '<li class="when">None yet.</li>';
+    const go = (k) => { const p = new Date((d.day || new Date().toISOString().slice(0, 10)) + "T12:00:00Z"); p.setUTCDate(p.getUTCDate() + k); if (p.getUTCDay() === 0) p.setUTCDate(p.getUTCDate() + k); location.hash = "calls?view=dailyqa&day=" + p.toISOString().slice(0, 10); };
+    $("dqPrev").onclick = () => go(-1); $("dqNext").onclick = () => go(1);
+    $("dqPdf").onclick = () => { document.body.classList.add("dq-print"); window.print(); document.body.classList.remove("dq-print"); };
   }
   const shiftMonth = (k) => { const p = new URLSearchParams(location.hash.replace(/^#calls\??/, "")); const d = new Date((p.get("month") || new Date().toISOString().slice(0, 7)) + "-15T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + k); location.hash = "calls?view=scorecard&month=" + d.toISOString().slice(0, 7); };
   $("scPrev").onclick = () => shiftMonth(-1); $("scNext").onclick = () => shiftMonth(1);
@@ -1919,7 +1958,7 @@ table.fpay-t td small{display:block;color:var(--muted);font-size:11.5px}
     const week = viewing === "report" ? new URLSearchParams(location.hash.replace(/^#report\??/, "")).get("week") : null;
     const cp = viewing === "calls" ? new URLSearchParams(location.hash.replace(/^#calls\??/, "")) : viewing === "finance" ? new URLSearchParams(location.hash.replace(/^#finance\??/, "")) : new URLSearchParams();
     if (viewing === "finance" && !cp.get("period") && !cp.get("month")) cp.set("period", "day"); // the Finance tab opens on today (the last floor day on a Sunday)
-    const extra = ["id", "view", "month", "period", "from", "to", "day", "closers"].map((k) => cp.get(k) ? "&" + k + "=" + encodeURIComponent(cp.get(k)) : "").join("");
+    const extra = ["id", "view", "month", "period", "from", "to", "day", "closers", "batch"].map((k) => cp.get(k) ? "&" + k + "=" + encodeURIComponent(cp.get(k)) : "").join("");
     try { render(await api("/me" + (viewing ? "?rep=" + encodeURIComponent(viewing) + (week ? "&week=" + encodeURIComponent(week) : "") + extra : ""))); } catch (e) { if (e.message) showErr(e.message); }
   }
   $("pick").onchange = () => {
@@ -1998,6 +2037,6 @@ table.fpay-t td small{display:block;color:var(--muted);font-size:11.5px}
   else if (session) load(); else showSignIn();
 })();
 </script>
-<script src="coach.js?v=75b227b-1795117482"></script>
+<script src="coach.js?v=44d5ca2-1796959765"></script>
 </body>
 </html>
